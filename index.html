@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyBot 远征 · 代码矿场 | 写 Python 指挥机器人</title>
+<style>
+  :root{
+    --bg:#0a0d1c; --bg2:#121734; --card:#171d3d; --card2:#212a55;
+    --primary:#7c6cf6; --cyan:#4cc9f0; --good:#35d99a; --bad:#ff6b8a;
+    --text:#eef1ff; --muted:#959dc9; --line:#2e3768; --gold:#ffd166;
+    --sand:#1a2046;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Noto Sans SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1100px 600px at 78% -8%,#2a2160 0%,var(--bg) 58%);
+    color:var(--text);min-height:100vh;
+  }
+  nav{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 20px;background:rgba(10,13,28,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .logo{font-weight:900;font-size:16px;display:flex;align-items:center;gap:8px;letter-spacing:.3px}
+  nav .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+  nav .spacer{flex:1}
+  .btn{border:1px solid var(--line);background:var(--card2);color:var(--text);padding:9px 15px;border-radius:10px;cursor:pointer;font-size:14px;font-family:inherit;transition:.15s}
+  .btn:hover{border-color:var(--primary);background:var(--card)}
+  .btn:disabled{opacity:.38;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(135deg,var(--primary),#5a7bf6);border:none;box-shadow:0 6px 20px rgba(124,108,246,.35)}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:6px 11px;font-size:13px}
+
+  #app{max-width:1260px;margin:0 auto;padding:24px 24px 60px}
+  .hero{text-align:center;margin:10px 0 22px}
+  .hero h1{font-size:36px;font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,var(--cyan),var(--primary) 55%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--muted);font-size:14.5px;line-height:1.8;margin-top:10px}
+  .hud{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .hud span{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:7px 14px;font-size:13px;color:var(--muted)}
+  .hud b{color:var(--text)}
+
+  .map{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin-top:6px}
+  .lvcard{background:linear-gradient(180deg,var(--card),var(--sand));border:1px solid var(--line);border-radius:18px;padding:19px;transition:.18s}
+  .lvcard:not(.locked):hover{border-color:var(--primary);box-shadow:0 14px 30px rgba(0,0,0,.35);background:linear-gradient(180deg,#1d2450,var(--sand))}
+  .lvcard.locked{opacity:.48;filter:grayscale(.45)}
+  .lvtop{display:flex;gap:12px;align-items:center}
+  .lvic{width:50px;height:50px;flex:none;border-radius:14px;background:var(--card2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:25px}
+  .lvinfo h3{font-size:15.5px}
+  .lvconcept{font-size:12px;color:var(--cyan);margin-top:4px}
+  .lvbrief{color:var(--muted);font-size:12.8px;line-height:1.65;margin:11px 0 12px;min-height:42px}
+  .lvfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .stars{color:var(--gold);letter-spacing:3px;font-size:14px}
+  .tag{font-size:12px;color:var(--muted)}
+  .footnote{text-align:center;color:#6a72a0;font-size:12px;margin-top:26px}
+
+  /* ---- 关卡内 ---- */
+  .gamehead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .gamehead .gt{font-size:19px;font-weight:800}
+  .chip{font-size:12.5px;color:var(--gold);background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.42);border-radius:20px;padding:5px 12px}
+  .chip.blue{color:var(--cyan);background:rgba(76,201,240,.1);border-color:rgba(76,201,240,.42)}
+  .layout{display:grid;grid-template-columns:minmax(340px,470px) 1fr;gap:18px;align-items:stretch;min-height:600px}
+  @media (max-width:880px){ .layout{grid-template-columns:1fr;min-height:0} }
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 16px 18px;display:flex;flex-direction:column}
+  .phead{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);letter-spacing:.4px;margin-bottom:10px;flex:none}
+  .mini{font-size:11.5px;color:#7b84b5}
+
+  .boardwrap{flex:1;display:flex;align-items:center;justify-content:center;padding:6px 0 12px;min-height:0}
+  .board{position:relative;background:#070a18;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
+  .board.shake{animation:shake .38s}
+  .cell{position:absolute;border-right:1px solid rgba(255,255,255,.045);border-bottom:1px solid rgba(255,255,255,.045);display:flex;align-items:center;justify-content:center;background:#101534}
+  .cell.wall{background:#05070f;box-shadow:inset 0 0 0 1px rgba(80,90,140,.12)}
+  .cell.lava{background:linear-gradient(180deg,#3a1206,#200a04)}
+  .cell.lava .ico{font-size:calc(var(--cell,40px)*.5);filter:drop-shadow(0 0 6px #ff6b3d)}
+  .cell.exit{background:rgba(53,217,154,.1);box-shadow:inset 0 0 0 1px rgba(53,217,154,.35)}
+  .cell.exit .ico{font-size:calc(var(--cell,40px)*.45)}
+  .cell .gem{font-size:calc(var(--cell,40px)*.46);filter:drop-shadow(0 0 7px #6ee7ff);animation:floaty 2.6s ease-in-out infinite}
+  .cell.taken .gem{display:none}
+  .cell.here{background:#1b2450}
+  .bot{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell,40px)*.56);z-index:5;transition:transform .16s ease-out;filter:drop-shadow(0 0 8px var(--cyan))}
+
+  .legend{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:12px;flex:none}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+  .console{margin-top:12px;background:#070a18;border:1px solid var(--line);border-radius:12px;padding:10px 12px;height:132px;overflow-y:auto;font-family:Consolas,"Courier New",monospace;font-size:12.5px;line-height:1.7;flex:none}
+  .cline{color:#b9c2ea;word-break:break-word}
+  .cline.sys{color:#6f78a6}
+  .cline.err{color:var(--bad)}
+  .cline.ok{color:var(--good)}
+  .cline.warn{color:var(--gold)}
+  .cline.hint{color:var(--cyan)}
+
+  .editorwrap{position:relative;flex:1;min-height:400px;background:#070a18;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex}
+  #editor{width:100%;height:100%;min-height:400px;background:transparent;border:none;outline:none;resize:none;color:#dbe6ff;
+    font-family:Consolas,"Courier New",monospace;font-size:14.5px;line-height:1.85;padding:14px 16px;tab-size:4}
+  #editor::placeholder{color:#4d5580}
+  .runview{margin:0;width:100%;height:100%;overflow:auto;font-family:Consolas,"Courier New",monospace;font-size:14px;line-height:1.85;padding:10px 0} 
+  .rline{display:flex;padding:0 10px;border-left:2px solid transparent}
+  .rline .ln{width:24px;flex:none;text-align:right;color:#495183;margin-right:10px;user-select:none}
+  .rline .lc{flex:1;white-space:pre;color:#c9d4ff}
+  .rline.active{background:rgba(124,108,246,.18);border-left-color:var(--primary)}
+  .rline.errline{background:rgba(255,107,138,.14);border-left-color:var(--bad)}
+  .s-kw{color:#c792ea}.s-str{color:#a5e075}.s-cm{color:#5f6790;font-style:italic}
+
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
+  .chipbtn{background:var(--card2);border:1px dashed var(--line);color:#cdd5ff;border-radius:9px;padding:5px 10px;
+    font-family:Consolas,monospace;font-size:12.5px;cursor:pointer;transition:.15s;white-space:pre}
+  .chipbtn:hover{border-color:var(--cyan);color:#fff;background:rgba(76,201,240,.12)}
+  .minihint{color:#6a72a0;font-size:11.5px;margin-top:10px}
+
+  /* ---- 数据终端关 ---- */
+  .termcard{background:#0b1024;border:1px solid var(--line);border-radius:12px;padding:12px 14px;flex:none}
+  .termtask{font-size:12.8px;line-height:1.75;color:#cbd4ff}
+  .termdata{margin:10px 0 0;background:#070a18;border:1px dashed var(--line);border-radius:9px;padding:9px 11px;font-family:Consolas,"Courier New",monospace;font-size:12px;color:#9fe8c8;white-space:pre-wrap;word-break:break-all}
+  .termlabel{font-size:11.5px;color:#7b84b5;letter-spacing:.5px;margin:12px 0 6px}
+  .termexpect{margin:0;background:#070a18;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-family:Consolas,"Courier New",monospace;font-size:12.5px;color:var(--gold);white-space:pre-wrap;max-height:160px;overflow:auto}
+  .termoutwrap{flex:1;display:flex;flex-direction:column;min-height:0;margin-bottom:12px}
+  .termout{margin:0;flex:1;min-height:110px;background:#05070f;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:Consolas,"Courier New",monospace;font-size:13px;line-height:1.7;color:#b7f5c9;white-space:pre-wrap;overflow:auto}
+
+  .mask{position:fixed;inset:0;background:rgba(5,7,18,.78);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;backdrop-filter:blur(3px)}
+  .win{background:linear-gradient(180deg,#1b2350,#12162f);border:1px solid var(--line);border-radius:22px;padding:30px 26px;max-width:430px;width:100%;text-align:center;position:relative;z-index:2;animation:pop .3s ease-out}
+  .win .big{font-size:50px;line-height:1}
+  .win h2{font-size:22px;margin:10px 0 4px}
+  .wstars{font-size:28px;letter-spacing:7px;color:var(--gold);margin:10px 0 14px}
+  .wconcept{color:var(--muted);font-size:13.5px;line-height:1.8}
+  .wconcept b{color:var(--text)}
+  .wconcept .ref{font-size:11.5px;color:#6f78a6;font-family:Consolas,monospace}
+  .wbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+  .confetti{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall 1.9s linear forwards}
+  @keyframes fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(92vh) rotate(540deg);opacity:.15}}
+  @keyframes pop{0%{transform:scale(.95);opacity:0}100%{transform:scale(1);opacity:1}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);
+    padding:10px 18px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:.2s;z-index:80}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo"><span class="dot"></span>PyBot 远征 · 代码矿场</div>
+  <div class="spacer"></div>
+  <button class="btn sm ghost" id="soundBtn">🔊 音效</button>
+  <button class="btn sm ghost" id="resetBtn">重置进度</button>
+</nav>
+
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+   PyBot 远征 · 代码矿场
+   迷你 Python 解释器 + 关卡引擎（可在 node 下直接测试）
+   支持语法：赋值、函数调用、for ... in range(...) / 列表、while、if/elif/else、
+            def（含参数）、break / continue / return、算术与比较、and/or/not
+   ========================================================================= */
+
+/* ======================= 关卡数据 ======================= */
+const LEVELS = [
+  {
+    id: 1, name: '信号塔 · 第一步', icon: '📡', concept: '函数调用 · 顺序执行',
+    brief: '把 PyBot 送到信号塔下。它只听得懂指令，不会自己走。',
+    map: ['...E'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 3,
+    teach: ['move()'],
+    hint: '每一句 move() 让机器人向前走一格。走到 🚩 就算到塔下。',
+    solution: 'move()\nmove()\nmove()',
+    ref: 'Chapter05/6-1函数的定义和调用.py'
+  },
+  {
+    id: 2, name: '转角站', icon: '↩️', concept: '方向 · turn_left / turn_right',
+    brief: '路口在右边拐角，直着走走不到。',
+    map: ['...', '..E'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 4,
+    teach: ['move()', 'turn_right()', 'turn_left()'],
+    hint: '先向右走两格到拐角，右转（面向下），再向前一格。左转和右转改变的是朝向，不移动位置。',
+    solution: 'move()\nmove()\nturn_right()\nmove()',
+    ref: 'Chapter05/6-1函数的定义和调用.py'
+  },
+  {
+    id: 3, name: '长走廊', icon: '🔁', concept: 'for 循环 · range',
+    brief: '走廊有 5 格长。手写 5 行也能过，但写循环更省事。',
+    map: ['.....E'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 3,
+    teach: ['for i in range(5):', '    move()'],
+    hint: 'range(5) 会产生 0,1,2,3,4 五个数，循环体就执行 5 次。注意冒号和缩进。',
+    solution: 'for i in range(5):\n    move()',
+    ref: 'Chapter02/3-2循环语句.py'
+  },
+  {
+    id: 4, name: '回字矿道', icon: '🧭', concept: '循环 + 转向组合',
+    brief: '沿着 U 形矿道绕一圈，宝石在尽头等着。',
+    map: ['....', '###.', '###.', 'E...'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 9,
+    teach: ['for i in range(3):', '    move()', 'turn_right()'],
+    hint: '三段都是「走 3 格 + 右转」，把三组拼起来；最后一段走完就到出口，不需要再转。',
+    solution: 'for i in range(3):\n    move()\nturn_right()\nfor i in range(3):\n    move()\nturn_right()\nfor i in range(3):\n    move()',
+    ref: 'Chapter02/3-2循环语句.py'
+  },
+  {
+    id: 5, name: '宝石矿脉', icon: '💎', concept: 'if 条件判断',
+    brief: '三颗宝石夹在走廊里。别乱按 collect()，脚下没宝石时它什么都不做。',
+    map: ['.G.G.GE'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 6,
+    teach: ['for i in range(6):', '    move()', '    if gem_here():', '        collect()'],
+    hint: '走一步，判断脚下有没有宝石：gem_here() 为真才 collect()。if 里面的语句要再缩进一层。',
+    solution: 'for i in range(6):\n    move()\n    if gem_here():\n        collect()',
+    ref: 'Chapter02/3-1条件语句.py'
+  },
+  {
+    id: 6, name: '无尽长廊', icon: '🔂', concept: 'while 循环 · at_goal',
+    brief: '长廊总共 11 格。你数得清，但让循环自己判断更靠谱。',
+    map: ['...........E'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 4,
+    teach: ['while not at_goal():', '    move()'],
+    hint: 'at_goal() 在机器人站在 🚩 上时返回 True。while not at_goal() 就是「还没到就继续走」。',
+    solution: 'while not at_goal():\n    move()',
+    ref: 'Chapter02/3-2循环语句.py'
+  },
+  {
+    id: 7, name: '阶梯矿坑', icon: '🪜', concept: 'def 自定义函数',
+    brief: '每一步都是「前进、左转、前进、右转」，重复三次。写一次，调用三次。',
+    map: ['#####', '#####', '###.E', '##..#', '#..##', '..###'],
+    start: { r: 5, c: 0, dir: 1 },
+    goalLines: 9,
+    teach: ['def climb():', '    move()', '    turn_left()', 'climb()'],
+    hint: '一个台阶 = move(); turn_left(); move(); turn_right()。用 def 打包成 climb()，然后调用三次，最后再 move() 一步进终点。',
+    solution: 'def climb():\n    move()\n    turn_left()\n    move()\n    turn_right()\n\nclimb()\nclimb()\nclimb()\nmove()',
+    ref: 'Chapter05/6-1函数的定义和调用.py'
+  },
+  {
+    id: 8, name: '宝石大厅', icon: '🏛️', concept: '综合实战',
+    brief: '四角各一颗宝石，中间一格是熔岩。规划路线，别踩进去。',
+    map: ['.G..G.', '......', 'G....G', '...L..', '..E...', '......'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 23,
+    teach: ['for i in range(3):', '    move()', 'if gem_here():', 'turn_left()', 'while not at_goal():'],
+    hint: '路线：沿上边向右捡两颗 → 下到第二行右侧捡一颗 → 横穿到左边捡一颗 → 绕到最下面一行 → 从下方进 🚩。转向时想清楚「我现在面向哪边」。',
+    solution: 'def go(n):\n    for i in range(n):\n        move()\n\nmove()\ncollect()\ngo(3)\ncollect()\nturn_right()\ngo(2)\nturn_left()\nmove()\ncollect()\nturn_left()\nturn_left()\ngo(5)\ncollect()\nturn_left()\ngo(3)\nturn_left()\ngo(2)\nturn_left()\nwhile not at_goal():\n    move()',
+    ref: 'Chapter02/3-2循环语句.py · Chapter05/6-1函数的定义和调用.py'
+  },
+  {
+    id: 9, name: '熔岩窄道', icon: '🌋', concept: '路线规划 · 绕开熔岩',
+    brief: '直路中间埋着一格熔岩，踩上去就熔化。从下面一行绕过去。',
+    map: ['..L..E', '......'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 10,
+    teach: ['turn_right()', 'for i in range(3):', '    move()', 'front_is_lava()'],
+    hint: '先往右走一格到熔岩前（再走就没了），右转下到第二行，往右走三格绕过它，左转上来，再右转进 🚩。想先探路可以用 front_is_lava() 判断前面是不是熔岩。',
+    solution: 'move()\nturn_right()\nmove()\nturn_left()\nfor i in range(3):\n    move()\nturn_left()\nmove()\nturn_right()\nmove()',
+    ref: 'Chapter02/3-1条件语句.py'
+  },
+  {
+    id: 10, name: '宝石仓', icon: '💠', concept: 'while True · break',
+    brief: '两颗宝石，一颗在脚下一颗在前方。一条循环捡干净，到 🚩 就 break 收工。',
+    map: ['G.G.E'],
+    start: { r: 0, c: 0, dir: 1 },
+    goalLines: 6,
+    teach: ['while True:', '    if gem_here():', '        collect()', '    break'],
+    hint: 'while True 会一直转，所以必须给它一个出口：每轮先判断脚下有没有宝石，再判断 at_goal()，到出口就 break 跳出循环，否则 move()。',
+    solution: 'while True:\n    if gem_here():\n        collect()\n    if at_goal():\n        break\n    move()',
+    ref: 'Chapter02/3-3跳转语句.py'
+  },
+  {
+    id: 11, name: '会员等级评定', icon: '🖥️', kind: 'term', concept: 'if / elif / else 多分支',
+    brief: '会员系统的判定程序坏了，你来补上。让终端打印出正确的那一行。',
+    data: "user_points = 7500\nuser_purchases = 800",
+    task: '按积分和消费额判定等级：积分≥10000 且消费≥1000 → 钻石会员；≥5000 且≥500 → 白金会员；≥2000 且≥200 → 黄金会员；≥1000 且≥100 → 白银会员；≥500 → 青铜会员；都不满足 → 普通会员。',
+    expect: '白金会员',
+    goalLines: 18,
+    teach: ["if user_points >= 5000 and user_purchases >= 500:", "    print('白金会员')", 'elif', 'else'],
+    hint: '从上往下判断，谁先成立就打印谁，然后整条 if 链就结束。and 表示两个条件都要满足，别写成 or。',
+    solution: "user_points = 7500\nuser_purchases = 800\nif user_points >= 10000 and user_purchases >= 1000:\n    print('钻石会员')\nelif user_points >= 5000 and user_purchases >= 500:\n    print('白金会员')\nelif user_points >= 2000 and user_purchases >= 200:\n    print('黄金会员')\nelif user_points >= 1000 and user_purchases >= 100:\n    print('白银会员')\nelif user_points >= 500:\n    print('青铜会员')\nelse:\n    print('普通会员')",
+    check: (out, src) => {
+      if (src.indexOf('user_points') < 0 || src.indexOf('user_purchases') < 0) return '这个任务要用题目给的 user_points / user_purchases 来判断，不能直接把答案 print 出来';
+      return out.replace(/\s+/g, '') === '白金会员' ? null : '要正好打印一行「白金会员」，现在终端里是：' + (out.trim() || '（什么都没有）');
+    },
+    ref: 'Chapter02/会员等级评定.py'
+  },
+  {
+    id: 12, name: '运费计算器', icon: '📦', kind: 'term', concept: '嵌套 if · 算术运算',
+    brief: '物流站的报价程序要你写：5.5kg 寄往 03 区，收多少钱？',
+    data: "weight = 5.5\nplace = '03'",
+    task: '首重 2kg 内：01 区 13 元、02 区 12 元、03 区 14 元；超过 2kg，每多 1kg 再加 01 区 3 元 / 02 区 2 元 / 03 区 4 元。算出总运费并打印。',
+    expect: '28',
+    goalLines: 17,
+    teach: ['if weight <= 2:', '    if place == \'01\':', '    else:', 'print(14 + extra * 4)'],
+    hint: '先判断有没有超首重，再在里面判断地区。超重时先算 extra = weight - 2，再加到首重价格上。',
+    solution: "weight = 5.5\nplace = '03'\nif weight <= 2:\n    if place == '01':\n        print(13)\n    elif place == '02':\n        print(12)\n    else:\n        print(14)\nelse:\n    extra = weight - 2\n    if place == '01':\n        print(13 + extra * 3)\n    elif place == '02':\n        print(12 + extra * 2)\n    else:\n        print(14 + extra * 4)",
+    check: (out, src) => {
+      if (src.indexOf('weight') < 0 || src.indexOf('place') < 0) return '要用题目给的 weight 和 place 参与计算，不能直接 print 一个数字';
+      const m = out.match(/-?\d+(\.\d+)?/);
+      if (!m) return '终端里没有看到数字，用 print(...) 把运费打印出来';
+      const n = Number(m[0]);
+      return Math.abs(n - 28) < 0.001 ? null : '运费算错了，14 + (5.5-2)×4 应该是 28，你打印的是 ' + m[0];
+    },
+    ref: 'Chapter02/物流费用计算.py'
+  },
+  {
+    id: 13, name: '不良词语过滤', icon: '🩹', kind: 'term', concept: '字符串方法 find / replace',
+    brief: '文案审核机器人要上线：把宣传稿里的「最优秀」换成「较优秀」。',
+    data: "text = '我们拥有最优秀且具有远见卓识的设计师，设计充满创意。'",
+    task: '先用 find() 判断文本里有没有「最优秀」：有就把它替换成「较优秀」再打印全文；没有就打印「无不良词语！」。',
+    expect: '我们拥有较优秀且具有远见卓识的设计师，设计充满创意。',
+    goalLines: 5,
+    teach: ["text.find('最优秀')", "text.replace('最优秀', '较优秀')", '!= -1'],
+    hint: 'find() 找不到会返回 -1，所以 if text.find(...) != -1 就是「找到了」。replace() 会返回替换后的新字符串，要 print 出来才看得见。',
+    solution: "text = '我们拥有最优秀且具有远见卓识的设计师，设计充满创意。'\nif text.find('最优秀') != -1:\n    print(text.replace('最优秀', '较优秀'))\nelse:\n    print('无不良词语！')",
+    check: (out, src) => {
+      if (src.indexOf('replace') < 0) return '要用字符串的 replace() 做替换，不能直接手写替换后的句子';
+      if (out.indexOf('最优秀') >= 0) return '原文里的「最优秀」还在，replace() 的结果要用 print 打印出来';
+      if (out.indexOf('较优秀') < 0) return '终端里没有「较优秀」，检查一下 replace 的两个参数顺序';
+      return null;
+    },
+    ref: 'Chapter03/过滤不良词语.py'
+  },
+  {
+    id: 14, name: '兔子数列', icon: '🐇', kind: 'term', concept: '递归 · 函数返回值',
+    brief: '一对兔子每月生一对，第 12 个月一共有多少对？交给递归函数算。',
+    data: '第 0、1 个月各 1 对，之后每个月 = 前两个月之和',
+    task: '写一个函数 fibonacci(month)，用递归实现；打印 fibonacci(12) 的结果。',
+    expect: '233',
+    goalLines: 6,
+    teach: ['def fibonacci(month):', '    return fibonacci(month - 1) + fibonacci(month - 2)', 'print(fibonacci(12))'],
+    hint: '递归要写「出口」：month 是 0 或 1 时直接 return 1，否则 return 前两个月之和。没有出口就会无限调用。',
+    solution: 'def fibonacci(month):\n    if month == 0 or month == 1:\n        return 1\n    else:\n        return fibonacci(month - 1) + fibonacci(month - 2)\n\nprint(fibonacci(12))',
+    check: (out, src) => {
+      if (src.indexOf('def ') < 0 || src.indexOf('return') < 0) return '要用 def 定义一个递归函数，并在里面 return 结果';
+      const m = out.match(/-?\d+/);
+      if (!m) return '终端里没有数字，用 print(fibonacci(12)) 打印结果';
+      return Number(m[0]) === 233 ? null : '第 12 个月应该是 233 对，你打印的是 ' + m[0];
+    },
+    ref: 'Chapter05/兔子数列.py'
+  },
+  {
+    id: 15, name: '词频统计', icon: '📊', kind: 'term', concept: '字符串方法 · 字典',
+    brief: '矿区情报站要给一段英文做词频统计：每个单词出现了几次？',
+    data: "text = 'the quick brown fox jumps over the lazy dog. the dog sleeps.'",
+    task: '把句号换成空格，用 split() 拆成单词，用字典统计每个单词出现的次数，每行打印「单词 次数」（顺序不限）。',
+    expect: 'the 3\ndog 2\nquick 1\nbrown 1\nfox 1\njumps 1\nover 1\nlazy 1\nsleeps 1',
+    goalLines: 13,
+    teach: ['words = text.split()', 'count = {}', 'if w in count:', 'count[w] += 1'],
+    hint: 'count = {} 建空字典；单词已在字典里就 count[w] += 1，不在就设为 1。最后 for w in count: 会把每个键取出来。',
+    solution: "text = 'the quick brown fox jumps over the lazy dog. the dog sleeps.'\ntext = text.replace('.', ' ')\nwords = text.split()\ncount = {}\nfor w in words:\n    if w in count:\n        count[w] += 1\n    else:\n        count[w] = 1\nfor w in count:\n    print(w, count[w])",
+    check: (out, src) => {
+      if (src.indexOf('split') < 0 || src.indexOf('{}') < 0) return '要用 split() 拆词，并用字典 {} 来统计次数';
+      const want = { the: 3, quick: 1, brown: 1, fox: 1, jumps: 1, over: 1, lazy: 1, dog: 2, sleeps: 1 };
+      const got = {};
+      const lines = out.split('\n').map((l) => l.trim()).filter((l) => l);
+      if (!lines.length) return '终端里什么都没有，记得用 print 输出每个单词和次数';
+      for (const l of lines) {
+        const p = l.split(/[\s:：,，]+/).filter((x) => x);
+        if (p.length < 2) return '每一行要写成「单词 次数」，这一行看不懂：' + l;
+        const w = p[0], n = Number(p[p.length - 1]);
+        if (!isFinite(n)) return '这一行的次数不是数字：' + l;
+        got[w] = n;
+      }
+      const keys = Object.keys(want);
+      for (const k of keys) {
+        if (got[k] === undefined) return '少了单词 ' + k;
+        if (got[k] !== want[k]) return k + ' 的次数应该是 ' + want[k] + '，你统计成 ' + got[k];
+      }
+      const extra = Object.keys(got).filter((k) => want[k] === undefined);
+      if (extra.length) return '多出了不该有的词：' + extra.join('、') + '（句号要换成空格，别把 the. 当成一个词）';
+      return null;
+    },
+    ref: 'Chapter04/词频统计.py'
+  },
+  {
+    id: 16, name: '五子棋棋盘', icon: '🏁', kind: 'term', concept: '嵌套循环 · 字符串拼接',
+    brief: '最终关：用双重循环在终端里画出一张 5×5 的棋盘，角、边、中间各不一样。',
+    data: 'size = 5',
+    task: '打印 size×size 的棋盘：左上┏ 右上┓ 左下┗ 右下┛，上边┯ 下边┷ 左边┠ 右边┨，中间┼。每一行连续输出 size 个字符再换行。',
+    expect: '┏┯┯┯┓\n┠┼┼┼┨\n┠┼┼┼┨\n┠┼┼┼┨\n┗┷┷┷┛',
+    goalLines: 24,
+    teach: ['for i in range(1, size + 1):', '    row = \'\'', '    row += \'┼\'', 'print(row)'],
+    hint: '外层 i 控制行，内层 j 控制列。每行先 row = \'\' 清空，再按 i、j 的位置往 row 上累加字符，内层循环结束后 print(row) 换行。',
+    solution: "size = 5\nfor i in range(1, size + 1):\n    row = ''\n    for j in range(1, size + 1):\n        if i == 1 and j == 1:\n            row += '┏'\n        elif i == 1 and j == size:\n            row += '┓'\n        elif i == size and j == 1:\n            row += '┗'\n        elif i == size and j == size:\n            row += '┛'\n        elif j == 1:\n            row += '┠'\n        elif i == size:\n            row += '┷'\n        elif j == size:\n            row += '┨'\n        elif i == 1:\n            row += '┯'\n        else:\n            row += '┼'\n    print(row)",
+    check: (out, src) => {
+      if (src.indexOf('for ') < 0) return '这一关要用双重 for 循环来画棋盘，不能直接把 5 行字符打印出来';
+      const want = ['┏┯┯┯┓', '┠┼┼┼┨', '┠┼┼┼┨', '┠┼┼┼┨', '┗┷┷┷┛'];
+      const got = out.split('\n').map((l) => l.replace(/\s+$/, '')).filter((l, i, a) => i < a.length - 1 || l);
+      if (got.length !== 5) return '要打印 5 行，你现在打印了 ' + got.length + ' 行';
+      for (let i = 0; i < 5; i++) {
+        if (got[i] !== want[i]) return '第 ' + (i + 1) + ' 行应该是 ' + want[i] + '，你打印的是 ' + (got[i] || '（空）');
+      }
+      return null;
+    },
+    ref: 'Chapter02/打印五子棋棋盘.py'
+  }
+];
+
+/* ======================= 错误与信号 ======================= */
+class PyError extends Error {
+  constructor(line, msg) { super(msg); this.line = line; this.isPy = true; }
+}
+const BREAK = { sig: 'break' };
+const CONTINUE = { sig: 'continue' };
+const WIN = { sig: 'win' };
+
+/* ======================= 词法 ======================= */
+const OPS3 = ['//='];
+const OPS2 = ['==', '!=', '<=', '>=', '//', '+=', '-=', '*=', '/=', '%='];
+function tokenize(src) {
+  const rawLines = String(src).replace(/\r\n?/g, '\n').split('\n');
+  const toks = [];
+  const indents = [0];
+  for (let ln = 0; ln < rawLines.length; ln++) {
+    const lineNo = ln + 1;
+    const line = rawLines[ln].replace(/\t/g, '    ');
+    let col = 0, depth = 0;
+    while (col < line.length && line[col] === ' ') { depth++; col++; }
+    const rest = line.slice(col);
+    if (!rest.trim() || rest.trim().startsWith('#')) continue;
+
+    if (depth > indents[indents.length - 1]) {
+      indents.push(depth);
+      toks.push({ t: 'INDENT', line: lineNo });
+    } else if (depth < indents[indents.length - 1]) {
+      while (indents.length > 1 && depth < indents[indents.length - 1]) {
+        indents.pop();
+        toks.push({ t: 'DEDENT', line: lineNo });
+      }
+      if (depth !== indents[indents.length - 1]) {
+        throw new PyError(lineNo, '缩进对不上：这一行的缩进和上面的代码不在同一层');
+      }
+    }
+
+    let i = 0;
+    while (i < rest.length) {
+      const ch = rest[i];
+      if (ch === ' ') { i++; continue; }
+      if (ch === '#') break;
+      if (ch === '"' || ch === "'") {
+        const quote = ch;
+        let j = i + 1, buf = '';
+        while (j < rest.length && rest[j] !== quote) {
+          if (rest[j] === '\\' && j + 1 < rest.length) { buf += rest[j + 1]; j += 2; continue; }
+          buf += rest[j]; j++;
+        }
+        if (j >= rest.length) throw new PyError(lineNo, '字符串少了结尾的引号 ' + quote);
+        toks.push({ t: 'STR', v: buf, line: lineNo });
+        i = j + 1; continue;
+      }
+      if (/[0-9]/.test(ch)) {
+        let j = i;
+        while (j < rest.length && /[0-9.]/.test(rest[j])) j++;
+        toks.push({ t: 'NUM', v: Number(rest.slice(i, j)), line: lineNo });
+        i = j; continue;
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        let j = i;
+        while (j < rest.length && /[A-Za-z0-9_]/.test(rest[j])) j++;
+        toks.push({ t: 'NAME', v: rest.slice(i, j), line: lineNo });
+        i = j; continue;
+      }
+      const two = rest.substr(i, 2);
+      const three = rest.substr(i, 3);
+      if (OPS3.indexOf(three) >= 0) { toks.push({ t: 'OP', v: three, line: lineNo }); i += 3; continue; }
+      if (OPS2.indexOf(two) >= 0) { toks.push({ t: 'OP', v: two, line: lineNo }); i += 2; continue; }
+      if ('+-*/%<>()[],:={}.'.indexOf(ch) >= 0) { toks.push({ t: 'OP', v: ch, line: lineNo }); i++; continue; }
+      throw new PyError(lineNo, '这一行有看不懂的符号：' + ch);
+    }
+    toks.push({ t: 'NEWLINE', line: lineNo });
+  }
+  while (indents.length > 1) { indents.pop(); toks.push({ t: 'DEDENT', line: rawLines.length }); }
+  toks.push({ t: 'EOF', line: rawLines.length });
+  return toks;
+}
+
+/* ======================= 语法 ======================= */
+function parse(src) {
+  const toks = tokenize(src);
+  let p = 0;
+  const peek = () => toks[p];
+  const isOp = (v) => toks[p].t === 'OP' && toks[p].v === v;
+  const isName = (v) => toks[p].t === 'NAME' && toks[p].v === v;
+
+  function expect(t, v, msg) {
+    const tk = toks[p];
+    if (tk.t !== t || (v !== undefined && tk.v !== v)) {
+      throw new PyError(tk.line, msg || ('这里应该是 ' + (v || t) + '，实际是 ' + (tk.v !== undefined ? tk.v : tk.t)));
+    }
+    p++;
+    return tk;
+  }
+  function endLine() {
+    const tk = toks[p];
+    if (tk.t === 'NEWLINE') { p++; return; }
+    if (tk.t === 'DEDENT' || tk.t === 'EOF') return;
+    throw new PyError(tk.line, '这一行后面还有多余的写法：' + (tk.v !== undefined ? tk.v : tk.t));
+  }
+  function parseBlock() {
+    const tk = toks[p];
+    if (!(tk.t === 'OP' && tk.v === ':')) {
+      throw new PyError(tk.line, 'if / for / while / def 这一行末尾少了冒号 :');
+    }
+    p++;
+    endLine();
+    if (toks[p].t !== 'INDENT') {
+      throw new PyError(toks[p].line, '这里需要缩进 4 个空格，把冒号下面的语句往右挪一层');
+    }
+    p++;
+    const body = [];
+    while (toks[p].t !== 'DEDENT' && toks[p].t !== 'EOF') {
+      if (toks[p].t === 'NEWLINE') { p++; continue; }
+      body.push(parseStmt());
+    }
+    if (toks[p].t === 'DEDENT') p++;
+    if (!body.length) throw new PyError(tk.line, '这个代码块是空的，里面至少要有一句');
+    return body;
+  }
+  function parseStmt() {
+    const tk = peek();
+    if (tk.t === 'INDENT') throw new PyError(tk.line, '这里多缩进了一层：同一个代码块里的语句要对齐，缩进量要一样');
+    if (tk.t === 'NAME') {
+      switch (tk.v) {
+        case 'if': return parseIf();
+        case 'for': return parseFor();
+        case 'while': return parseWhile();
+        case 'def': return parseDef();
+        case 'break': p++; endLine(); return { k: 'break', line: tk.line };
+        case 'continue': p++; endLine(); return { k: 'continue', line: tk.line };
+        case 'return': {
+          p++;
+          let v = null;
+          if (toks[p].t !== 'NEWLINE' && toks[p].t !== 'DEDENT' && toks[p].t !== 'EOF') v = parseExpr();
+          endLine();
+          return { k: 'return', value: v, line: tk.line };
+        }
+        case 'pass': p++; endLine(); return { k: 'pass', line: tk.line };
+      }
+      // 赋值？
+      if (toks[p + 1] && toks[p + 1].t === 'OP' && toks[p + 1].v === '=') {
+        const name = tk.v;
+        p += 2;
+        const value = parseExpr();
+        endLine();
+        return { k: 'assign', name, value, line: tk.line };
+      }
+      if (toks[p + 1] && toks[p + 1].t === 'OP' && ['+=', '-=', '*=', '/=', '//=', '%='].indexOf(toks[p + 1].v) >= 0) {
+        const name = tk.v;
+        const op = toks[p + 1].v.slice(0, -1);
+        p += 2;
+        const value = parseExpr();
+        endLine();
+        return { k: 'aug', name, op, value, line: tk.line };
+      }
+    }
+    const expr = parseExpr();
+    if (isOp('=')) {
+      const ln = toks[p].line; p++;
+      const value = parseExpr();
+      endLine();
+      if (expr.k !== 'index') throw new PyError(ln, '等号左边只能是一个变量或者字典/列表里的一项，比如 count[w] = 1');
+      return { k: 'setidx', target: expr, value, line: ln };
+    }
+    if (toks[p].t === 'OP' && ['+=', '-=', '*=', '/=', '//=', '%='].indexOf(toks[p].v) >= 0) {
+      const ln = toks[p].line;
+      const op = toks[p].v.slice(0, -1);
+      p++;
+      const value = parseExpr();
+      endLine();
+      if (expr.k !== 'index') throw new PyError(ln, '这里只能对变量或字典里的一项做 ' + op + '=');
+      return { k: 'augidx', target: expr, op, value, line: ln };
+    }
+    endLine();
+    return { k: 'expr', expr, line: tk.line };
+  }
+  function parseIf() {
+    const line = peek().line;
+    p++;
+    const test = parseExpr();
+    const body = parseBlock();
+    const elifs = [];
+    let orelse = null;
+    while (isName('elif')) {
+      p++;
+      const t2 = parseExpr();
+      const b2 = parseBlock();
+      elifs.push({ test: t2, body: b2 });
+    }
+    if (isName('else')) {
+      p++;
+      orelse = parseBlock();
+    }
+    return { k: 'if', test, body, elifs, orelse, line };
+  }
+  function parseFor() {
+    const line = peek().line;
+    p++;
+    const v = expect('NAME', undefined, 'for 后面应该写一个变量名，比如 for i in range(3):');
+    if (!isName('in')) throw new PyError(toks[p].line, 'for 变量名后面要写 in，例如 for i in range(3):');
+    p++;
+    const iter = parseExpr();
+    const body = parseBlock();
+    return { k: 'for', name: v.v, iter, body, line };
+  }
+  function parseWhile() {
+    const line = peek().line;
+    p++;
+    const test = parseExpr();
+    const body = parseBlock();
+    return { k: 'while', test, body, line };
+  }
+  function parseDef() {
+    const line = peek().line;
+    p++;
+    const name = expect('NAME', undefined, 'def 后面应该写函数名，比如 def climb():');
+    expect('OP', '(');
+    const params = [];
+    if (!isOp(')')) {
+      do {
+        const pn = expect('NAME', undefined, '函数的参数只能写变量名');
+        params.push(pn.v);
+        if (isOp(',')) { p++; continue; }
+        break;
+      } while (true);
+    }
+    expect('OP', ')');
+    const body = parseBlock();
+    return { k: 'def', name: name.v, params, body, line };
+  }
+
+  /* ---- 表达式 ---- */
+  function parseExpr() { return parseOr(); }
+  function parseOr() {
+    let left = parseAnd();
+    while (isName('or')) { p++; left = { k: 'or', l: left, r: parseAnd(), line: left.line }; }
+    return left;
+  }
+  function parseAnd() {
+    let left = parseNot();
+    while (isName('and')) { p++; left = { k: 'and', l: left, r: parseNot(), line: left.line }; }
+    return left;
+  }
+  function parseNot() {
+    if (isName('not')) { const tk = peek(); p++; return { k: 'not', v: parseNot(), line: tk.line }; }
+    return parseCmp();
+  }
+  function parseCmp() {
+    let left = parseAdd();
+    while (true) {
+      const tk = peek();
+      if (tk.t === 'OP' && ['==', '!=', '<', '>', '<=', '>='].indexOf(tk.v) >= 0) {
+        p++;
+        left = { k: 'cmp', op: tk.v, l: left, r: parseAdd(), line: tk.line };
+        continue;
+      }
+      if (tk.t === 'NAME' && tk.v === 'in') {
+        p++;
+        left = { k: 'in', l: left, r: parseAdd(), neg: false, line: tk.line };
+        continue;
+      }
+      if (tk.t === 'NAME' && tk.v === 'not' && toks[p + 1] && toks[p + 1].t === 'NAME' && toks[p + 1].v === 'in') {
+        p += 2;
+        left = { k: 'in', l: left, r: parseAdd(), neg: true, line: tk.line };
+        continue;
+      }
+      break;
+    }
+    return left;
+  }
+  function parseAdd() {
+    let left = parseMul();
+    while (isOp('+') || isOp('-')) {
+      const op = toks[p].v; p++;
+      left = { k: 'bin', op, l: left, r: parseMul(), line: left.line };
+    }
+    return left;
+  }
+  function parseMul() {
+    let left = parseUnary();
+    while (isOp('*') || isOp('/') || isOp('//') || isOp('%')) {
+      const op = toks[p].v; p++;
+      left = { k: 'bin', op, l: left, r: parseUnary(), line: left.line };
+    }
+    return left;
+  }
+  function parseUnary() {
+    if (isOp('-')) { const tk = peek(); p++; return { k: 'neg', v: parseUnary(), line: tk.line }; }
+    return parseAtom();
+  }
+  function parseArgs(openName) {
+    const args = [], kwargs = [];
+    while (!isOp(')')) {
+      if (toks[p].t === 'NAME' && toks[p + 1] && toks[p + 1].t === 'OP' && toks[p + 1].v === '=') {
+        const kn = toks[p].v; p += 2;
+        kwargs.push({ name: kn, value: parseExpr() });
+      } else {
+        args.push(parseExpr());
+      }
+      if (isOp(',')) { p++; continue; }
+      break;
+    }
+    expect('OP', ')', '函数调用的括号没有配对：' + (openName || '') + '(');
+    return { args, kwargs };
+  }
+  function parseAtom() {
+    let node = parsePrimary();
+    while (true) {
+      if (isOp('[')) {
+        const ln = toks[p].line;
+        p++;
+        const idx = parseExpr();
+        expect('OP', ']', '中括号 [ ] 没有配对');
+        node = { k: 'index', obj: node, idx, line: ln };
+        continue;
+      }
+      if (isOp('.')) {
+        const ln = toks[p].line;
+        p++;
+        if (toks[p].t !== 'NAME') throw new PyError(ln, '点 . 后面要写方法名，比如 text.split()');
+        const nm = toks[p].v;
+        p++;
+        if (!isOp('(')) throw new PyError(ln, '这里只支持调用方法，比如 text.' + nm + '()');
+        p++;
+        const got = parseArgs(nm);
+        node = { k: 'method', obj: node, name: nm, args: got.args, kwargs: got.kwargs, line: ln };
+        continue;
+      }
+      break;
+    }
+    return node;
+  }
+  function parsePrimary() {
+    const tk = peek();
+    if (tk.t === 'NUM') { p++; return { k: 'num', v: tk.v, line: tk.line }; }
+    if (tk.t === 'STR') { p++; return { k: 'str', v: tk.v, line: tk.line }; }
+    if (tk.t === 'OP' && tk.v === '(') {
+      p++;
+      const e = parseExpr();
+      expect('OP', ')');
+      return e;
+    }
+    if (tk.t === 'OP' && tk.v === '[') {
+      p++;
+      const items = [];
+      while (!isOp(']')) {
+        items.push(parseExpr());
+        if (isOp(',')) { p++; continue; }
+        break;
+      }
+      expect('OP', ']');
+      return { k: 'list', items, line: tk.line };
+    }
+    if (tk.t === 'OP' && tk.v === '{') {
+      p++;
+      const pairs = [];
+      while (!isOp('}')) {
+        const k = parseExpr();
+        expect('OP', ':', '字典要写成 {键: 值}');
+        const v = parseExpr();
+        pairs.push([k, v]);
+        if (isOp(',')) { p++; continue; }
+        break;
+      }
+      expect('OP', '}', '大括号 { } 没有配对');
+      return { k: 'dict', pairs, line: tk.line };
+    }
+    if (tk.t === 'NAME') {
+      p++;
+      if (isOp('(')) {
+        p++;
+        const got = parseArgs(tk.v);
+        return { k: 'call', name: tk.v, args: got.args, kwargs: got.kwargs, line: tk.line };
+      }
+      return { k: 'name', name: tk.v, line: tk.line };
+    }
+    throw new PyError(tk.line, '这里少东西了：' + (tk.v !== undefined ? tk.v : tk.t));
+  }
+
+  const body = [];
+  while (toks[p].t !== 'EOF') {
+    if (toks[p].t === 'NEWLINE') { p++; continue; }
+    body.push(parseStmt());
+  }
+  if (!body.length) throw new PyError(1, '代码是空的，先写一句 move() 试试');
+  return { k: 'block', body };
+}
+
+/* ======================= 运行时 ======================= */
+function makeEnv(parent) { return { vars: new Map(), parent: parent || null }; }
+function lookup(env, name) {
+  for (let e = env; e; e = e.parent) if (e.vars.has(name)) return e.vars.get(name);
+  return undefined;
+}
+const truthy = (v) => !(v === false || v === 0 || v === '' || v === null || v === undefined);
+function pyRepr(v) {
+  if (v === true) return 'True';
+  if (v === false) return 'False';
+  if (v === null || v === undefined) return 'None';
+  if (Array.isArray(v)) return '[' + v.map(pyRepr).join(', ') + ']';
+  if (v instanceof Map) return '{' + Array.from(v.entries()).map(([k, val]) => "'" + k + "': " + pyRepr(val)).join(', ') + '}';
+  return String(v);
+}
+function calcAug(oldV, op, d) {
+  if (op === '+') return (typeof oldV === 'string') ? oldV + String(d) : Number(oldV) + Number(d);
+  if (op === '-') return Number(oldV) - Number(d);
+  if (op === '*') return Number(oldV) * Number(d);
+  if (op === '/') return Number(oldV) / Number(d);
+  if (op === '//') return Math.floor(Number(oldV) / Number(d));
+  return Number(oldV) % Number(d);
+}
+
+function cellAt(lv, r, c) {
+  if (r < 0 || c < 0 || r >= lv.map.length || c >= lv.map[0].length) return '#';
+  return lv.map[r][c];
+}
+function gemsOf(lv) {
+  const out = [];
+  lv.map.forEach((row, r) => row.split('').forEach((ch, c) => { if (ch === 'G') out.push(r + ',' + c); }));
+  return out;
+}
+const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+
+function makeCtx(lv) {
+  const ctx = {
+    lv,
+    goal: { r: 0, c: 0 },
+    w: { r: 0, c: 0, dir: 1 },
+    gems: [],
+    taken: [],
+    frames: [],
+    out: [],
+    ticks: 0,
+    moves: 0,
+    env: makeEnv(null),
+    dead: null,
+    mode: lv.kind === 'term' ? 'term' : 'robot'
+  };
+  ctx.env.vars.set('True', true);
+  ctx.env.vars.set('False', false);
+  ctx.env.vars.set('None', null);
+  if (ctx.mode === 'term') {
+    ctx.atGoal = () => false;
+    ctx.gemHere = () => false;
+    ctx.frame = (line, msg, kind) => { ctx.frames.push({ kind: kind || 'print', msg: msg || '', line: line || 1 }); };
+    ctx.checkWin = () => { };
+    return ctx;
+  }
+  ctx.goal = (() => {
+    for (let r = 0; r < lv.map.length; r++)
+      for (let c = 0; c < lv.map[0].length; c++)
+        if (lv.map[r][c] === 'E') return { r, c };
+    return { r: 0, c: 0 };
+  })();
+  ctx.w = { r: lv.start.r, c: lv.start.c, dir: lv.start.dir };
+  ctx.gems = gemsOf(lv);
+  ctx.frames.push({ r: ctx.w.r, c: ctx.w.c, dir: ctx.w.dir, taken: [], msg: '', line: 1, kind: 'start' });
+  ctx.atGoal = () => ctx.w.r === ctx.goal.r && ctx.w.c === ctx.goal.c;
+  ctx.gemHere = () => {
+    const key = ctx.w.r + ',' + ctx.w.c;
+    return ctx.gems.indexOf(key) >= 0 && ctx.taken.indexOf(key) < 0;
+  };
+  ctx.frame = (line, msg, kind) => {
+    ctx.frames.push({ r: ctx.w.r, c: ctx.w.c, dir: ctx.w.dir, taken: ctx.taken.slice(), msg: msg || '', line: line || 1, kind: kind || 'move' });
+  };
+  ctx.checkWin = () => {
+    if (ctx.atGoal() && ctx.taken.length === ctx.gems.length) {
+      ctx.frame(ctx.line, '', 'win');
+      throw WIN;
+    }
+  };
+  return ctx;
+}
+
+/* ---- 机器人内置指令 ---- */
+const BUILTINS = {
+  move(args, ctx, line) {
+    if (args.length) throw new PyError(line, 'move() 不用写参数，直接 move()');
+    const [dr, dc] = DIRS[ctx.w.dir];
+    const nr = ctx.w.r + dr, nc = ctx.w.c + dc;
+    const cell = cellAt(ctx.lv, nr, nc);
+    const dirName = ['上', '右', '下', '左'][ctx.w.dir];
+    if (cell === '#') {
+      ctx.frame(line, '', 'bump');
+      throw new PyError(line, '撞墙了：机器人正朝' + dirName + '，前面是墙。先 turn_left() 或 turn_right() 换个方向');
+    }
+    ctx.w.r = nr; ctx.w.c = nc;
+    ctx.moves++;
+    if (ctx.moves > 400) throw new PyError(line, '走太多步了（超过 400 步），检查循环是不是停不下来');
+    if (cell === 'L') {
+      ctx.frame(line, '💥 掉进熔岩了！', 'lava');
+      ctx.dead = 'lava';
+      throw new PyError(line, '这里一格是熔岩，踩上去就融化了，绕开它');
+    }
+    ctx.frame(line, '', 'move');
+    ctx.checkWin();
+  },
+  turn_left(args, ctx, line) {
+    ctx.w.dir = (ctx.w.dir + 3) % 4;
+    ctx.frame(line, '', 'turn');
+  },
+  turn_right(args, ctx, line) {
+    ctx.w.dir = (ctx.w.dir + 1) % 4;
+    ctx.frame(line, '', 'turn');
+  },
+  collect(args, ctx, line) {
+    if (ctx.gemHere()) {
+      const key = ctx.w.r + ',' + ctx.w.c;
+      ctx.taken.push(key);
+      ctx.frame(line, '💎 收集到一颗宝石（' + ctx.taken.length + '/' + ctx.gems.length + '）', 'collect');
+      ctx.checkWin();
+    } else {
+      ctx.frame(line, '', 'noop');
+    }
+  },
+  say(args, ctx, line) {
+    ctx.frame(line, '🤖 ' + args.map(pyRepr).join(' '), 'say');
+  },
+  print(args, ctx, line, kw) {
+    const text = args.map(pyRepr).join(' ');
+    const end = kw && kw.end !== undefined ? pyRepr(kw.end) : '\n';
+    if (ctx.mode === 'term') ctx.out.push(text + end);
+    ctx.frame(line, text, ctx.mode === 'term' ? 'print' : 'say');
+  },
+  at_goal(args, ctx) { return ctx.atGoal(); },
+  gem_here(args, ctx) { return ctx.gemHere(); },
+  gems_left(args, ctx) { return ctx.gems.length - ctx.taken.length; },
+  front_is_wall(args, ctx) {
+    const [dr, dc] = DIRS[ctx.w.dir];
+    const cell = cellAt(ctx.lv, ctx.w.r + dr, ctx.w.c + dc);
+    return cell === '#';
+  },
+  front_is_lava(args, ctx) {
+    const [dr, dc] = DIRS[ctx.w.dir];
+    return cellAt(ctx.lv, ctx.w.r + dr, ctx.w.c + dc) === 'L';
+  },
+  range(args) {
+    const n = Number(args[0]);
+    if (args.length >= 2) {
+      const a = Number(args[0]), b = Number(args[1]);
+      const out = [];
+      for (let i = a; i < b; i++) out.push(i);
+      return out;
+    }
+    if (!isFinite(n) || n < 0) return [];
+
+    const out = [];
+    for (let i = 0; i < Math.min(n, 1000); i++) out.push(i);
+    return out;
+  },
+  len(args, ctx, line) {
+    const v = args[0];
+    if (Array.isArray(v) || typeof v === 'string') return v.length;
+    if (v instanceof Map) return v.size;
+    throw new PyError(line, 'len() 只能用在字符串、列表、字典上');
+  },
+  str(args) { return pyRepr(args[0]); },
+  int(args) { return Math.trunc(Number(args[0])); },
+  float(args) { return Number(args[0]); },
+  round(args) {
+    const n = Number(args[0]);
+    const d = args.length > 1 ? Number(args[1]) : 0;
+    const m = Math.pow(10, d);
+    return Math.round(n * m) / m;
+  },
+  abs(args) { return Math.abs(Number(args[0])); },
+  sum(args) {
+    const v = args[0];
+    if (!Array.isArray(v)) throw new PyError(0, 'sum() 里要放一个列表，比如 sum([1, 2, 3])');
+    return v.reduce((s, x) => s + Number(x), 0);
+  },
+  max(args) {
+    const v = args.length === 1 && Array.isArray(args[0]) ? args[0] : args;
+    return v.reduce((a, b) => (Number(b) > Number(a) ? b : a));
+  },
+  min(args) {
+    const v = args.length === 1 && Array.isArray(args[0]) ? args[0] : args;
+    return v.reduce((a, b) => (Number(b) < Number(a) ? b : a));
+  },
+  sorted(args) {
+    const v = args[0];
+    if (!Array.isArray(v)) throw new PyError(0, 'sorted() 里要放一个列表');
+    return v.slice().sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
+  }
+};
+
+/* 字符串 / 列表 / 字典 的方法 */
+function callMethod(obj, name, args, line) {
+  if (typeof obj === 'string') {
+    switch (name) {
+      case 'lower': return obj.toLowerCase();
+      case 'upper': return obj.toUpperCase();
+      case 'strip': return obj.trim();
+      case 'replace': return obj.split(String(args[0])).join(String(args[1]));
+      case 'split': {
+        if (!args.length || args[0] === undefined) {
+          const t = obj.trim();
+          return t ? t.split(/\s+/) : [];
+        }
+        return obj.split(String(args[0]));
+      }
+      case 'find': return obj.indexOf(String(args[0]));
+      case 'count': {
+        const sub = String(args[0]);
+        if (!sub.length) return obj.length + 1;
+        return obj.split(sub).length - 1;
+      }
+      case 'startswith': return obj.startsWith(String(args[0]));
+      case 'endswith': return obj.endsWith(String(args[0]));
+      case 'join': {
+        if (!Array.isArray(args[0])) throw new PyError(line, 'join() 里要放一个列表');
+        return args[0].map(pyRepr).join(obj);
+      }
+    }
+    throw new PyError(line, '字符串没有 ' + name + '() 这个方法，常用的是 split / replace / find / count / lower / strip');
+  }
+  if (Array.isArray(obj)) {
+    switch (name) {
+      case 'append': obj.push(args[0]); return undefined;
+      case 'count': return obj.filter((x) => x === args[0]).length;
+      case 'index': return obj.indexOf(args[0]);
+      case 'sort': obj.sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b)))); return undefined;
+    }
+    throw new PyError(line, '列表没有 ' + name + '() 这个方法，常用的是 append / count / index / sort');
+  }
+  if (obj instanceof Map) {
+    switch (name) {
+      case 'get': return obj.has(String(args[0])) ? obj.get(String(args[0])) : (args.length > 1 ? args[1] : null);
+      case 'keys': return Array.from(obj.keys());
+      case 'values': return Array.from(obj.values());
+      case 'items': return Array.from(obj.entries()).map(([k, v]) => [k, v]);
+    }
+    throw new PyError(line, '字典没有 ' + name + '() 这个方法，常用的是 get / keys / values');
+  }
+  throw new PyError(line, '这个值没有 ' + name + '() 这个方法');
+}
+
+function evalExpr(e, env, ctx) {
+  switch (e.k) {
+    case 'num': return e.v;
+    case 'str': return e.v;
+    case 'name': {
+      const v = lookup(env, e.name);
+      if (v === undefined) throw new PyError(e.line, '没有叫 ' + e.name + ' 的东西：可能拼错了，或者还没定义');
+      return v;
+    }
+    case 'list': return e.items.map((it) => evalExpr(it, env, ctx));
+    case 'dict': {
+      const m = new Map();
+      e.pairs.forEach(([k, v]) => m.set(String(evalExpr(k, env, ctx)), evalExpr(v, env, ctx)));
+      return m;
+    }
+    case 'index': {
+      const obj = evalExpr(e.obj, env, ctx);
+      const idx = evalExpr(e.idx, env, ctx);
+      if (Array.isArray(obj)) {
+        let i = Number(idx);
+        if (i < 0) i += obj.length;
+        if (i < 0 || i >= obj.length) throw new PyError(e.line, '列表只有 ' + obj.length + ' 项，下标 ' + idx + ' 越界了');
+        return obj[i];
+      }
+      if (typeof obj === 'string') {
+        let i = Number(idx);
+        if (i < 0) i += obj.length;
+        if (i < 0 || i >= obj.length) throw new PyError(e.line, '字符串只有 ' + obj.length + ' 个字符，下标 ' + idx + ' 越界了');
+        return obj[i];
+      }
+      if (obj instanceof Map) {
+        const k = String(idx);
+        if (!obj.has(k)) throw new PyError(e.line, '字典里没有键「' + k + '」，先用 if ... in ... 判断一下');
+        return obj.get(k);
+      }
+      throw new PyError(e.line, '这个值不能用中括号取值');
+    }
+    case 'in': {
+      const cont = evalExpr(e.r, env, ctx);
+      const v = evalExpr(e.l, env, ctx);
+      let has = false;
+      if (Array.isArray(cont)) has = cont.some((x) => x === v);
+      else if (cont instanceof Map) has = cont.has(String(v));
+      else if (typeof cont === 'string') has = cont.indexOf(String(v)) >= 0;
+      else throw new PyError(e.line, 'in 只能用在列表、字符串、字典上');
+      return e.neg ? !has : has;
+    }
+    case 'method': {
+      const obj = evalExpr(e.obj, env, ctx);
+      const args = e.args.map((a) => evalExpr(a, env, ctx));
+      return callMethod(obj, e.name, args, e.line);
+    }
+    case 'neg': return -Number(evalExpr(e.v, env, ctx));
+    case 'not': return !truthy(evalExpr(e.v, env, ctx));
+    case 'or': { const l = evalExpr(e.l, env, ctx); return truthy(l) ? l : evalExpr(e.r, env, ctx); }
+    case 'and': { const l = evalExpr(e.l, env, ctx); return truthy(l) ? evalExpr(e.r, env, ctx) : l; }
+    case 'bin': {
+      const a = evalExpr(e.l, env, ctx), b = evalExpr(e.r, env, ctx);
+      if (e.op === '+') return (typeof a === 'string' || typeof b === 'string') ? String(a) + String(b) : Number(a) + Number(b);
+      if (e.op === '-') return Number(a) - Number(b);
+      if (e.op === '*') return Number(a) * Number(b);
+      if (e.op === '/') return Number(a) / Number(b);
+      if (e.op === '//') return Math.floor(Number(a) / Number(b));
+      if (e.op === '%') return Number(a) % Number(b);
+      return undefined;
+    }
+    case 'cmp': {
+      const a = evalExpr(e.l, env, ctx), b = evalExpr(e.r, env, ctx);
+      switch (e.op) {
+        case '==': return a === b;
+        case '!=': return a !== b;
+        case '<': return a < b;
+        case '>': return a > b;
+        case '<=': return a <= b;
+        case '>=': return a >= b;
+      }
+      return false;
+    }
+    case 'call': {
+      const args = e.args.map((a) => evalExpr(a, env, ctx));
+      const kw = {};
+      (e.kwargs || []).forEach((k) => { kw[k.name] = evalExpr(k.value, env, ctx); });
+      if (BUILTINS[e.name]) return BUILTINS[e.name](args, ctx, e.line, kw);
+      const fn = lookup(env, e.name);
+      if (fn && fn.k === 'func') {
+        const fenv = makeEnv(fn.env);
+        fn.params.forEach((p, i) => fenv.vars.set(p, args[i]));
+        try {
+          execBlock(fn.body, fenv, ctx);
+        } catch (sig) {
+          if (sig === BREAK || sig === CONTINUE) return undefined;
+          if (sig && sig.sig === 'return') return sig.value;
+          throw sig;
+        }
+        return undefined;
+      }
+      throw new PyError(e.line, '不认识 ' + e.name + '()：检查拼写，或者先用 def 定义它');
+    }
+  }
+  return undefined;
+}
+
+function execBlock(body, env, ctx) {
+  for (const st of body) execStmt(st, env, ctx);
+}
+
+function execStmt(st, env, ctx) {
+  ctx.ticks++;
+  if (ctx.ticks > 40000) throw new PyError(st.line, '程序执行的语句太多了（可能是死循环），检查 while 的条件');
+  ctx.line = st.line;
+  switch (st.k) {
+    case 'assign':
+      env.vars.set(st.name, evalExpr(st.value, env, ctx));
+      return;
+    case 'aug': {
+      const oldV = lookup(env, st.name);
+      if (oldV === undefined) throw new PyError(st.line, '变量 ' + st.name + ' 还没定义，不能直接 ' + st.op + '=');
+      const d = evalExpr(st.value, env, ctx);
+      env.vars.set(st.name, calcAug(oldV, st.op, d));
+      return;
+    }
+    case 'setidx': {
+      const obj = evalExpr(st.target.obj, env, ctx);
+      const key = evalExpr(st.target.idx, env, ctx);
+      const val = evalExpr(st.value, env, ctx);
+      if (Array.isArray(obj)) {
+        let i = Number(key);
+        if (i < 0) i += obj.length;
+        if (i < 0 || i >= obj.length) throw new PyError(st.line, '列表下标 ' + key + ' 越界了');
+        obj[i] = val;
+      } else if (obj instanceof Map) {
+        obj.set(String(key), val);
+      } else {
+        throw new PyError(st.line, '只有列表和字典能用中括号赋值');
+      }
+      return;
+    }
+    case 'augidx': {
+      const obj = evalExpr(st.target.obj, env, ctx);
+      const key = evalExpr(st.target.idx, env, ctx);
+      const d = evalExpr(st.value, env, ctx);
+      const oldV = Array.isArray(obj) ? obj[Number(key)] : obj instanceof Map ? obj.get(String(key)) : undefined;
+      if (oldV === undefined) throw new PyError(st.line, '这里还没有值，先给它赋一个初值再做 ' + st.op + '=');
+      const nv = calcAug(oldV, st.op, d);
+      if (Array.isArray(obj)) obj[Number(key)] = nv; else obj.set(String(key), nv);
+      return;
+    }
+    case 'expr':
+      evalExpr(st.expr, env, ctx);
+      return;
+    case 'pass':
+      return;
+    case 'break':
+      throw BREAK;
+    case 'continue':
+      throw CONTINUE;
+    case 'return':
+      throw { sig: 'return', value: st.value ? evalExpr(st.value, env, ctx) : undefined };
+    case 'if': {
+      if (truthy(evalExpr(st.test, env, ctx))) { execBlock(st.body, env, ctx); return; }
+      for (const ei of st.elifs) {
+        if (truthy(evalExpr(ei.test, env, ctx))) { execBlock(ei.body, env, ctx); return; }
+      }
+      if (st.orelse) execBlock(st.orelse, env, ctx);
+      return;
+    }
+    case 'for': {
+      const it = evalExpr(st.iter, env, ctx);
+      let seq = it;
+      if (it instanceof Map) seq = Array.from(it.keys());
+      else if (typeof it === 'string') seq = it.split('');
+      if (!Array.isArray(seq)) throw new PyError(st.line, 'for 后面要跟 range(...)、列表或字典');
+      for (const v of seq) {
+        env.vars.set(st.name, v);
+        try {
+          execBlock(st.body, env, ctx);
+        } catch (sig) {
+          if (sig === BREAK) break;
+          if (sig === CONTINUE) continue;
+          throw sig;
+        }
+      }
+      return;
+    }
+    case 'while': {
+      let guard = 0;
+      while (truthy(evalExpr(st.test, env, ctx))) {
+        try {
+          execBlock(st.body, env, ctx);
+        } catch (sig) {
+          if (sig === BREAK) break;
+          if (sig === CONTINUE) { /* 继续判断条件 */ }
+          else throw sig;
+        }
+        if (++guard > 3000) throw new PyError(st.line, 'while 循环跑了 3000 次还没停，条件是不是永远为真？');
+      }
+      return;
+    }
+    case 'def':
+      env.vars.set(st.name, { k: 'func', params: st.params, body: st.body, env });
+      return;
+  }
+}
+
+/* 运行一关：返回 { ok, frames, phase, error, reason, stars } */
+function runLevel(lv, src) {
+  let ast;
+  try {
+    ast = parse(src);
+  } catch (e) {
+    return { ok: false, phase: 'parse', error: { line: e.line || 1, msg: e.message }, frames: [] };
+  }
+  const ctx = makeCtx(lv);
+  try {
+    execBlock(ast.body, ctx.env, ctx);
+  } catch (e) {
+    if (e === WIN) {
+      return { ok: true, frames: ctx.frames, stars: starsFor(src, lv) };
+    }
+    if (e && e.sig === 'return') {
+      // 顶层 return 直接结束
+    } else if (e && e.isPy) {
+      return { ok: false, phase: 'run', error: { line: e.line, msg: e.message }, frames: ctx.frames, dead: ctx.dead };
+    } else if (e) {
+      throw e;
+    }
+  }
+  if (ctx.mode === 'term') {
+    const out = (ctx.out || []).join('');
+    let bad = null;
+    try { bad = lv.check ? lv.check(out, src) : null; } catch (err) { bad = '判定出错了：' + (err && err.message ? err.message : err); }
+    return { ok: !bad, out, frames: ctx.frames, reason: bad || '', stars: !bad ? starsFor(src, lv) : 0 };
+  }
+  const ok = ctx.atGoal() && ctx.taken.length === ctx.gems.length;
+  let reason = '';
+  if (!ok) {
+    if (!ctx.atGoal() && ctx.taken.length < ctx.gems.length) reason = '宝石还没收集齐，也还没走到出口 🚩';
+    else if (!ctx.atGoal()) reason = '宝石齐了，但还没走到出口 🚩';
+    else reason = '到出口了，但宝石还差 ' + (ctx.gems.length - ctx.taken.length) + ' 颗 💎';
+  }
+  return { ok, frames: ctx.frames, reason, stars: ok ? starsFor(src, lv) : 0 };
+}
+
+function countCodeLines(src) {
+  return String(src).split('\n').filter((l) => {
+    const t = l.trim();
+    return t && !t.startsWith('#');
+  }).length;
+}
+function starsFor(src, lv) {
+  const n = countCodeLines(src);
+  if (n <= lv.goalLines) return 3;
+  if (n <= lv.goalLines + 3) return 2;
+  return 1;
+}
+
+/* ======================= 浏览器界面 ======================= */
+function boot() {
+  const $ = (s) => document.querySelector(s);
+  const app = $('#app');
+  const SAVE_KEY = 'pybotQuest_v2';
+  let S = { stars: {} };
+  let view = 'map';
+  let cur = null;         // 当前关卡
+  let busy = false;        // 正在播放
+  let failCount = 0;
+  let soundOn = true;
+  let CELL = 44;
+  let boardEl = null, robotEl = null, runviewEl = null, editorEl = null, consoleEl = null, termOutEl = null, logLines = [];
+
+  try { const r = localStorage.getItem(SAVE_KEY); if (r) S = Object.assign(S, JSON.parse(r)); } catch (e) { }
+  const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } };
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const totalStars = () => LEVELS.reduce((s, l) => s + (S.stars[l.id] || 0), 0);
+  const cleared = (id) => (S.stars[id] || 0) > 0;
+  const unlocked = (i) => i === 0 || cleared(LEVELS[i - 1].id);
+
+  /* ---- 音效 ---- */
+  let actx = null;
+  function beep(freq, dur, type, vol) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, actx.currentTime);
+      g.gain.setValueAtTime(vol === undefined ? 0.045 : vol, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0008, actx.currentTime + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + dur);
+    } catch (e) { }
+  }
+  function toast(msg) {
+    let t = $('#toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600);
+  }
+
+  /* ---- 地图页 ---- */
+  function renderMap() {
+    view = 'map';
+    const done = LEVELS.filter((l) => cleared(l.id)).length;
+    const myStars = totalStars();
+    const rank = myStars >= 40 ? '矿区总工程师' : myStars >= 26 ? '资深工程师' : myStars >= 13 ? '见习工程师' : '实习生';
+    app.innerHTML = `
+      <header class="hero">
+        <h1>PyBot 远征 · 代码矿场</h1>
+        <p>你写 Python，它照着跑。每一关都真的会执行你的代码——<br>撞墙、掉熔岩、死循环都会当场报错，改一行再试。</p>
+        <div class="hud">
+          <span>🏅 <b>${rank}</b></span>
+          <span>✅ 通关 <b>${done}/${LEVELS.length}</b></span>
+          <span>⭐ <b>${myStars}/${LEVELS.length * 3}</b></span>
+        </div>
+      </header>
+      <div class="map">
+        ${LEVELS.map((lv, i) => {
+          const st = S.stars[lv.id] || 0;
+          const lock = !unlocked(i);
+          return `<article class="lvcard ${lock ? 'locked' : ''}" data-id="${lv.id}">
+            <div class="lvtop">
+              <div class="lvic">${lv.icon}</div>
+              <div class="lvinfo">
+                <h3>第 ${lv.id} 关 · ${esc(lv.name)}</h3>
+                <div class="lvconcept">${lv.kind === 'term' ? '🖥 数据终端 · ' : '🤖 矿区 · '}${esc(lv.concept)}</div>
+              </div>
+            </div>
+            <p class="lvbrief">${esc(lv.brief)}</p>
+            <div class="lvfoot">
+              <span class="stars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>
+              ${lock
+              ? '<span class="tag">🔒 先过上一关</span>'
+              : `<button class="btn primary" data-play="${lv.id}">${st ? '再来一次' : '开始任务'}</button>`}
+            </div>
+          </article>`;
+        }).join('')}
+      </div>
+      <p class="footnote">全部关卡基于你自己的课程代码设计：循环与条件来自 Chapter02，字符串与字典来自 Chapter03 / 04，函数递归来自 Chapter05。</p>`;
+    app.querySelectorAll('[data-play]').forEach((b) => {
+      b.onclick = (e) => { e.stopPropagation(); startLevel(Number(b.dataset.play)); };
+    });
+  }
+
+  /* ---- 进入关卡 ---- */
+  function startLevel(id) {
+    const lv = LEVELS.find((l) => l.id === id);
+    if (!lv) return;
+    cur = lv;
+    view = 'game';
+    failCount = 0;
+    const isTerm = lv.kind === 'term';
+    if (!isTerm) {
+      const cols = lv.map[0].length, rows = lv.map.length;
+      CELL = Math.max(30, Math.min(66, Math.floor(470 / Math.max(cols, rows))));
+    }
+    app.innerHTML = `
+      <div class="gamehead">
+        <button class="btn ghost" id="back">← 地图</button>
+        <div class="gt">${lv.icon} 第 ${lv.id} 关 · ${esc(lv.name)}</div>
+        <div class="chip">${isTerm ? '目标：输出与期望一致' : '目标：集齐 💎 并到达 🚩'}</div>
+        <div class="chip blue">≤ ${lv.goalLines} 行拿三星</div>
+      </div>
+      <div class="layout">
+        <section class="panel stagepanel">
+          <div class="phead">矿区 <span id="stepInfo" class="mini">步数 0</span></div>
+          <div class="boardwrap"><div class="board" id="board"></div></div>
+          <div class="legend">
+            <span>🤖 你</span><span>💎 宝石</span><span>🌋 熔岩</span><span>🚩 出口</span>
+          </div>
+          <div class="btns">
+            <button class="btn primary" id="run">▶ 运行代码</button>
+            <button class="btn" id="stop" disabled>■ 停止</button>
+            <button class="btn ghost" id="clearCode">清空</button>
+            <button class="btn ghost" id="hintBtn">💡 提示</button>
+          </div>
+          <div class="console" id="console"></div>
+        </section>
+        <section class="panel codepanel">
+          <div class="phead">代码 <span class="mini" id="lineInfo">0 行</span></div>
+          <div class="editorwrap">
+            <textarea id="editor" spellcheck="false" placeholder="${isTerm ? '# 在这里写 Python，比如：\nprint(1 + 2)' : '# 在这里写 Python，比如：\nmove()\nmove()'}"></textarea>
+            <pre id="runview" class="runview" style="display:none"></pre>
+          </div>
+          <div class="chips" id="chips"></div>
+          <p class="minihint">点指令块可以插入到光标处 · Ctrl+Enter 运行</p>
+        </section>
+      </div>`;
+
+    boardEl = isTerm ? null : $('#board');
+    editorEl = $('#editor');
+    runviewEl = $('#runview');
+    consoleEl = $('#console');
+    termOutEl = null;
+    logLines = [];
+
+    if (isTerm) {
+      const stage = document.querySelector('.stagepanel');
+      stage.innerHTML = `
+        <div class="phead">数据终端 <span class="mini">🖥 输出任务</span></div>
+        <div class="termcard">
+          <p class="termtask">${esc(lv.task)}</p>
+          ${lv.data ? '<pre class="termdata">' + esc(lv.data) + '</pre>' : ''}
+          <div class="termlabel">期望输出</div>
+          <pre class="termexpect">${esc(lv.expect)}</pre>
+        </div>
+        <div class="termoutwrap">
+          <div class="termlabel">终端输出</div>
+          <pre class="termout" id="termOut">（还没运行）</pre>
+        </div>
+        <div class="btns">
+          <button class="btn primary" id="run">▶ 运行代码</button>
+          <button class="btn" id="stop" disabled>■ 停止</button>
+          <button class="btn ghost" id="clearCode">清空</button>
+          <button class="btn ghost" id="hintBtn">💡 提示</button>
+        </div>
+        <div class="console" id="console"></div>`;
+      termOutEl = $('#termOut');
+      consoleEl = $('#console');
+      log('任务：' + lv.brief, 'sys');
+      log('用 print(...) 把结果打到终端，输出要和上面的「期望输出」一模一样（顺序按题目要求）。', 'sys');
+    } else {
+      buildBoard(lv);
+      log('任务：' + lv.brief, 'sys');
+      log('可用指令：move / turn_left / turn_right / collect / say，条件：at_goal() gem_here() front_is_wall() gems_left()', 'sys');
+    }
+    buildChips(lv);
+
+    editorEl.value = localStorage.getItem('pybot_draft_' + lv.id) || '';
+    updateLineInfo();
+    editorEl.addEventListener('input', () => { updateLineInfo(); localStorage.setItem('pybot_draft_' + lv.id, editorEl.value); });
+    editorEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCode(); }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = editorEl.selectionStart;
+        editorEl.value = editorEl.value.slice(0, s) + '    ' + editorEl.value.slice(editorEl.selectionEnd);
+        editorEl.selectionStart = editorEl.selectionEnd = s + 4;
+      }
+    });
+
+    $('#back').onclick = () => { if (busy) return; renderMap(); };
+    $('#run').onclick = runCode;
+    $('#stop').onclick = () => { busy = false; };
+    $('#clearCode').onclick = () => { if (busy) return; editorEl.value = ''; updateLineInfo(); };
+    $('#hintBtn').onclick = () => {
+      log('💡 ' + cur.hint + '　（对应课程：' + cur.ref + '）', 'hint');
+      if (failCount >= 2) showSolutionBtn();
+    };
+  }
+
+  function updateLineInfo() {
+    const n = countCodeLines(editorEl.value);
+    $('#lineInfo').textContent = n + ' 行' + (n <= (cur ? cur.goalLines : 99) ? ' · 三星内' : '');
+  }
+
+  function buildBoard(lv) {
+    const cols = lv.map[0].length, rows = lv.map.length;
+    boardEl.style.width = cols * CELL + 'px';
+    boardEl.style.height = rows * CELL + 'px';
+    boardEl.style.setProperty('--cell', CELL + 'px');
+    boardEl.innerHTML = '';
+    lv.map.forEach((row, r) => {
+      row.split('').forEach((ch, c) => {
+        const d = document.createElement('div');
+        d.className = 'cell' + (ch === '#' ? ' wall' : '') + (ch === 'L' ? ' lava' : '') + (ch === 'E' ? ' exit' : '');
+        d.style.left = c * CELL + 'px';
+        d.style.top = r * CELL + 'px';
+        d.style.width = CELL + 'px';
+        d.style.height = CELL + 'px';
+        d.dataset.k = r + ',' + c;
+        if (ch === 'G') d.innerHTML = '<span class="gem">💎</span>';
+        if (ch === 'L') d.innerHTML = '<span class="ico">🌋</span>';
+        if (ch === 'E') d.innerHTML = '<span class="ico">🚩</span>';
+        boardEl.appendChild(d);
+      });
+    });
+    robotEl = document.createElement('div');
+    robotEl.className = 'bot';
+    robotEl.style.width = CELL + 'px';
+    robotEl.style.height = CELL + 'px';
+    boardEl.appendChild(robotEl);
+    applyFrame({ r: lv.start.r, c: lv.start.c, dir: lv.start.dir, taken: [] });
+  }
+
+  function applyFrame(f) {
+    if (!f) return;
+    if (f.kind === 'print') {
+      if (termOutEl) {
+        const t = termOutEl.textContent;
+        termOutEl.textContent = (t === '（还没运行）' ? '' : t) + (f.msg || '') + '\n';
+        termOutEl.scrollTop = termOutEl.scrollHeight;
+      }
+      return;
+    }
+    if (!robotEl || !boardEl) return;
+    robotEl.style.transform = 'translate(' + f.c * CELL + 'px,' + f.r * CELL + 'px)';
+    robotEl.textContent = ['⬆️', '➡️', '⬇️', '⬅️'][f.dir];
+    boardEl.querySelectorAll('.cell').forEach((d) => {
+      const k = d.dataset.k;
+      if (f.taken && f.taken.indexOf(k) >= 0) d.classList.add('taken');
+      if (f.r + ',' + f.c === k) d.classList.add('here');
+      else d.classList.remove('here');
+    });
+    const si = $('#stepInfo');
+    if (si) si.textContent = '步数 ' + (f.kind === 'start' ? 0 : '…');
+  }
+
+  function buildChips(lv) {
+    const box = $('#chips');
+    box.innerHTML = '';
+    lv.teach.forEach((s) => {
+      const b = document.createElement('button');
+      b.className = 'chipbtn';
+      b.textContent = s.trim();
+      b.onclick = () => insertSnippet(s);
+      box.appendChild(b);
+    });
+  }
+
+  function insertSnippet(s) {
+    if (busy) return;
+    const el = editorEl;
+    const pos = el.selectionStart;
+    const before = el.value.slice(0, pos);
+    const after = el.value.slice(el.selectionEnd);
+    const needNL = before.length && !before.endsWith('\n');
+    const text = (needNL ? '\n' : '') + s + (s.trim().endsWith(':') ? '' : '\n');
+    el.value = before + text + after;
+    const np = (before + text).length;
+    el.selectionStart = el.selectionEnd = np;
+    el.focus();
+    updateLineInfo();
+    localStorage.setItem('pybot_draft_' + cur.id, el.value);
+  }
+
+  function log(msg, kind) {
+    logLines.push({ msg, kind: kind || 'out' });
+    if (logLines.length > 60) logLines.shift();
+    if (consoleEl) {
+      consoleEl.innerHTML = logLines.map((l) => `<div class="cline ${l.kind}">${esc(l.msg)}</div>`).join('');
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+  }
+
+  function renderRunView(src, activeLine, errLine) {
+    const lines = src.split('\n');
+    runviewEl.innerHTML = lines.map((l, i) => {
+      const n = i + 1;
+      let cls = 'rline';
+      if (n === activeLine) cls += ' active';
+      if (n === errLine) cls += ' errline';
+      return `<div class="${cls}"><span class="ln">${n}</span><span class="lc">${highlightLine(l)}</span></div>`;
+    }).join('');
+    const el = runviewEl.querySelector('.rline.active') || runviewEl.querySelector('.rline.errline');
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+  function highlightLine(line) {
+    const KW = /\b(def|class|if|elif|else|for|while|in|not|and|or|return|break|continue|pass)\b/g;
+    let out = '', i = 0, inStr = null;
+    const codes = [];
+    // 极简着色：字符串、注释、关键字
+    let buf = '';
+    let plain = '';
+    for (i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inStr) {
+        buf += ch;
+        if (ch === inStr) { codes.push('<span class="s-str">' + esc(buf) + '</span>'); buf = ''; inStr = null; }
+        continue;
+      }
+      if (ch === '"' || ch === "'") { if (plain) { codes.push(colorPlain(plain)); plain = ''; } inStr = ch; buf = ch; continue; }
+      if (ch === '#') { if (plain) { codes.push(colorPlain(plain)); plain = ''; } codes.push('<span class="s-cm">' + esc(line.slice(i)) + '</span>'); i = line.length; break; }
+      plain += ch;
+    }
+    if (buf) codes.push('<span class="s-str">' + esc(buf) + '</span>');
+    if (plain) codes.push(colorPlain(plain));
+    out = codes.join('');
+    return out || '&nbsp;';
+    function colorPlain(t) {
+      return esc(t).replace(KW, '<span class="s-kw">$1</span>');
+    }
+  }
+
+  /* ---- 运行 ---- */
+  async function runCode() {
+    if (busy) return;
+    const src = editorEl.value;
+    if (!src.trim()) { toast('先写一行代码吧，比如 move()'); return; }
+    busy = true;
+    document.querySelectorAll('.btns .btn').forEach((b) => { if (b.id !== 'stop') b.disabled = true; });
+    $('#stop').disabled = false;
+    logLines = [];
+    consoleEl.innerHTML = '';
+    if (cur.kind === 'term' && termOutEl) termOutEl.textContent = '';
+    editorEl.style.display = 'none';
+    runviewEl.style.display = 'block';
+
+    const res = runLevel(cur, src);
+    renderRunView(src, 1, res.error ? res.error.line : 0);
+
+    if (res.phase === 'parse') {
+      log('❌ 语法错误（第 ' + res.error.line + ' 行）：' + res.error.msg, 'err');
+      beep(160, 0.18, 'square');
+      endRun(true);
+      return;
+    }
+
+    // 播放
+    const frames = res.frames || [];
+    for (let i = 0; i < frames.length; i++) {
+      if (!busy) break;
+      const f = frames[i];
+      applyFrame(f);
+      renderRunView(src, f.line, res.error ? res.error.line : 0);
+      const si = $('#stepInfo');
+      if (si) si.textContent = '步 ' + i;
+      if (f.msg && f.kind !== 'print') log(f.msg, f.kind === 'lava' ? 'err' : 'out');
+      if (f.kind === 'move') beep(420, 0.05, 'sine', 0.03);
+      else if (f.kind === 'turn') beep(300, 0.05, 'triangle', 0.025);
+      else if (f.kind === 'collect') beep(880, 0.12, 'sine', 0.05);
+      else if (f.kind === 'lava') beep(90, 0.35, 'sawtooth', 0.06);
+      else if (f.kind === 'bump') beep(180, 0.1, 'square', 0.04);
+      await sleep(f.kind === 'noop' ? 60 : 200);
+    }
+
+    if (!busy) { log('⏹ 已停止', 'sys'); endRun(true); return; }
+
+    if (res.error) {
+      log('❌ 运行出错（第 ' + res.error.line + ' 行）：' + res.error.msg, 'err');
+      beep(150, 0.2, 'square');
+      failCount++;
+      if (boardEl) {
+        boardEl.classList.add('shake');
+        setTimeout(() => boardEl.classList.remove('shake'), 400);
+      }
+      endRun(true);
+      return;
+    }
+
+    if (res.ok) {
+      const st = res.stars;
+      const best = S.stars[cur.id] || 0;
+      S.stars[cur.id] = Math.max(best, st);
+      persist();
+      [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'sine', 0.05), i * 110));
+      log('🎉 通关！用了 ' + countCodeLines(src) + ' 行代码，获得 ' + '★'.repeat(st), 'ok');
+      endRun(false);
+      setTimeout(() => showWin(st), 420);
+      return;
+    }
+
+    log('😅 ' + res.reason, 'warn');
+    failCount++;
+    endRun(true);
+  }
+
+  function endRun(failed) {
+    busy = false;
+    const stop = $('#stop'); if (stop) stop.disabled = true;
+    document.querySelectorAll('.btns .btn').forEach((b) => { if (b.id !== 'stop') b.disabled = false; });
+    if (failed && failCount >= 2) showSolutionBtn();
+    // 结束后切回编辑器（错题行信息留在控制台）
+    setTimeout(() => {
+      if (view !== 'game' || busy) return;
+      runviewEl.style.display = 'none';
+      editorEl.style.display = 'block';
+      editorEl.focus();
+    }, 900);
+  }
+
+  function showSolutionBtn() {
+    if (document.querySelector('#peekSol')) return;
+    const b = document.createElement('button');
+    b.className = 'btn ghost';
+    b.id = 'peekSol';
+    b.textContent = '看看参考解法';
+    b.onclick = () => {
+      editorEl.value = cur.solution;
+      runviewEl.style.display = 'none';
+      editorEl.style.display = 'block';
+      updateLineInfo();
+      log('已填入参考解法。先读懂每一行在干什么，再自己改着玩。', 'hint');
+      b.remove();
+    };
+    document.querySelector('.btns').appendChild(b);
+  }
+
+  /* ---- 通关弹窗 ---- */
+  function showWin(stars) {
+    const idx = LEVELS.findIndex((l) => l.id === cur.id);
+    const next = LEVELS[idx + 1];
+    const mask = document.createElement('div');
+    mask.className = 'mask show';
+    mask.innerHTML = `
+      <div class="win">
+        <div class="big">🏆</div>
+        <h2>${idx === LEVELS.length - 1 ? '全部矿区通路！' : '关卡完成'}</h2>
+        <div class="wstars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        <p class="wconcept">本关知识点：<b>${esc(cur.concept)}</b><br>
+          <span class="ref">对应课程：${esc(cur.ref)}</span></p>
+        <div class="wbtns">
+          <button class="btn primary" id="wnext">${next ? '下一关 →' : '回到地图'}</button>
+          <button class="btn" id="wagain">再来一次</button>
+          <button class="btn ghost" id="wmap">地图</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    for (let i = 0; i < 26; i++) {
+      const c = document.createElement('i');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = ['#ffd166', '#4cc9f0', '#7c6cf6', '#35d99a', '#ff6b8a'][i % 5];
+      c.style.animationDelay = (Math.random() * 0.5) + 's';
+      c.style.transform = 'rotate(' + Math.random() * 360 + 'deg)';
+      mask.appendChild(c);
+    }
+    const close = () => mask.remove();
+    mask.querySelector('#wnext').onclick = () => { close(); next ? startLevel(next.id) : renderMap(); };
+    mask.querySelector('#wagain').onclick = () => { close(); startLevel(cur.id); };
+    mask.querySelector('#wmap').onclick = () => { close(); renderMap(); };
+  }
+
+  /* ---- 启动 ---- */
+  renderMap();
+  const soundBtn = document.querySelector('#soundBtn');
+  if (soundBtn) soundBtn.onclick = () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '🔊 音效' : '🔇 静音';
+    if (soundOn) beep(660, 0.08);
+  };
+  document.querySelector('#resetBtn').onclick = () => {
+    if (!confirm('清空所有通关进度和星级？')) return;
+    S = { stars: {} };
+    persist();
+    Object.keys(localStorage).filter((k) => k.startsWith('pybot_draft_')).forEach((k) => localStorage.removeItem(k));
+    renderMap();
+    toast('进度已重置');
+  };
+}
+
+/* ======================= 导出 / 启动 ======================= */
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { LEVELS, runLevel, parse, countCodeLines };
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+}
+
+</script>
+</body>
+</html>
